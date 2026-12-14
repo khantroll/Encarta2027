@@ -227,7 +227,7 @@ class KiwixServeProvider:
             hits = [SearchHit(s.title, s.path, "") for s in self.suggest(book, query, start + page_length + 1)]
             return SearchPage(hits[start:start + page_length], start, page_length,
                               len(hits) > start + page_length, "title")
-        q = urllib.parse.urlencode({"books.name": book, "pattern": query, "start": start,
+        q = urllib.parse.urlencode({"books.name": book, "pattern": query, "start": start + 1,  # kiwix-serve counts from 1
                                     "pageLength": page_length + 1})  # +1 to learn if another page exists
         status, _, _, body = self._get(f"/search?{q}", 2_000_000)
         if status != 200:

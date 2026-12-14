@@ -80,19 +80,20 @@ def verify(out: Path) -> None:
     assert a.has_fulltext_index and a.has_title_index, "fixture is missing its search indexes"
 
 
-def build(out: Path) -> None:
+def build(out: Path, indexed: bool = True, name: str = "synthetic-fixture") -> None:
+    """indexed=False builds the same archive without a full-text index (title index stays)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
-    with Creator(str(out)).config_indexing(True, "eng").config_clustersize(2048) as c:
+    with Creator(str(out)).config_indexing(indexed, "eng").config_clustersize(2048) as c:
         c.set_mainpath("index")
         for e in ENTRIES:
             c.add_item(e)
         c.add_redirection("sputnik", "Sputnik", "satellite", {Hint.FRONT_ARTICLE: True})
         for k, v in {
-            "Name": "synthetic-fixture", "Title": "Synthetic Orbit Fixture",
+            "Name": name, "Title": "Synthetic Orbit Fixture" + ("" if indexed else " (no full-text index)"),
             "Description": "Original synthetic fixture for Encarta2027 spike tests",
             "Language": "eng", "Creator": "Encarta2027", "Publisher": "Encarta2027",
-            "Date": "2026-12-14", "Tags": "_ftindex:yes;_category:test",
+            "Date": "2026-12-14", "Tags": ("_ftindex:yes;" if indexed else "") + "_category:test",
             "License": "CC0-1.0",
         }.items():
             c.add_metadata(k, v)
@@ -100,7 +101,10 @@ def build(out: Path) -> None:
 
 
 if __name__ == "__main__":
-    dest = Path(sys.argv[1] if len(sys.argv) > 1 else "build/synthetic-fixture.zim")
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    dest = Path(args[0] if args else "build/synthetic-fixture.zim")
     build(dest)
     verify(dest)
+    if "--with-unindexed" in sys.argv:
+        build(dest.with_name(dest.stem + "-noindex.zim"), indexed=False, name="synthetic-noindex")
     print(f"wrote {dest} ({dest.stat().st_size} bytes)")

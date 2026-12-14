@@ -28,12 +28,12 @@ def free_port() -> int:
 class Stack:
     """kiwix-serve (loopback) + provider + shell/content servers for one ZIM file."""
 
-    def __init__(self, zim: Path):
+    def __init__(self, *zims: Path):
         exe = os.environ.get("KIWIX_SERVE") or shutil.which("kiwix-serve")
         if not exe:
             raise RuntimeError("kiwix-serve not found: set KIWIX_SERVE or put it on PATH")
         self.upstream = free_port()
-        self.proc = subprocess.Popen([exe, "-i", "127.0.0.1", "-p", str(self.upstream), str(zim)],
+        self.proc = subprocess.Popen([exe, "-i", "127.0.0.1", "-p", str(self.upstream), *map(str, zims)],
                                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(50):
             try:
@@ -56,7 +56,11 @@ class Stack:
         self.proc.wait(timeout=10)
 
 
-def fixture_zim(name="synthetic-fixture.zim", **kw) -> Path:
-    out = ROOT / "build" / name
+def fixture_zim(filename="synthetic-fixture.zim", **kw) -> Path:
+    out = ROOT / "build" / filename
     build(out, **kw)
     return out
+
+
+def noindex_zim() -> Path:
+    return fixture_zim("synthetic-noindex.zim", indexed=False, name="synthetic-noindex")
