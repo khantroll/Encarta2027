@@ -26,20 +26,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Setup phase: network allowed. Installs the pinned kiwix-tools .deb after verifying its SHA256.
+      # Setup phase: network allowed. Installs the pinned upstream kiwix-tools after verifying its SHA256.
       - name: Install pinned tools
         run: |
           pip install -r scripts/spike/requirements.txt
-          url=$(jq -r .url docs/spikes/kiwix-tools.pin.json)
-          sha=$(jq -r .sha256 docs/spikes/kiwix-tools.pin.json)
-          curl -fsSL -o kiwix-tools.deb "$url"
-          echo "$sha  kiwix-tools.deb" | sha256sum -c -
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ./kiwix-tools.deb
+          pin=docs/spikes/kiwix-tools.pin.json
+          url=$(jq -r '."linux-x86_64".url' $pin)
+          sha=$(jq -r '."linux-x86_64".sha256' $pin)
+          curl -fsSL -o "$RUNNER_TEMP/kiwix-tools.tar.gz" "$url"
+          echo "$sha  $RUNNER_TEMP/kiwix-tools.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/kiwix-tools.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$(jq -r '."linux-x86_64".extract_dir' $pin)" >> "$GITHUB_PATH"
+      - name: Check installed versions against the pin
+        run: |
+          pin=docs/spikes/kiwix-tools.pin.json
           v=$(kiwix-serve --version)
+          echo "$v"
           for k in kiwix-tools libkiwix libzim libxapian libmicrohttpd; do
-            want=$(jq -r --arg k "$k" '.runtime_libraries[$k] // .version' docs/spikes/kiwix-tools.pin.json)
-            echo "$v" | grep -Eq "(^| )$k $want" || { echo "version mismatch: $k != $want"; echo "$v"; exit 1; }
+            want=$(jq -r --arg k "$k" '.runtime_libraries_linux[$k] // .version' $pin)
+            echo "$v" | grep -Eq "(^| )$k $want" || { echo "version mismatch: $k != $want"; exit 1; }
           done
       - name: Build synthetic fixture
         run: python scripts/spike/build_fixture.py build/synthetic-fixture.zim
@@ -49,7 +54,7 @@ jobs:
         run: |
           sudo unshare -n sh -c "ip link set lo up && ip addr add 10.99.0.1/32 dev lo && \
             setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups $(which python) scripts/spike/run_spike.py --zim build/synthetic-fixture.zim \
-            --expect-offline --out spike-results.md"
+            --kiwix-serve $(which kiwix-serve) --expect-offline --out spike-results.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
