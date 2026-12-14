@@ -18,3 +18,35 @@ jobs:
           python-version: "3.12"
       - name: Repository hygiene
         run: python scripts/check_repo.py
+
+  kiwix-spike:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Setup phase: network allowed. Installs the pinned kiwix-tools .deb after verifying its SHA256.
+      - name: Install pinned tools
+        run: |
+          pip install -r scripts/spike/requirements.txt
+          url=$(jq -r .url docs/spikes/kiwix-tools.pin.json)
+          sha=$(jq -r .sha256 docs/spikes/kiwix-tools.pin.json)
+          curl -fsSL -o kiwix-tools.deb "$url"
+          echo "$sha  kiwix-tools.deb" | sha256sum -c -
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ./kiwix-tools.deb
+          test "$(kiwix-serve --version | head -1)" = "kiwix-tools $(jq -r .version docs/spikes/kiwix-tools.pin.json)"
+      - name: Build synthetic fixture
+        run: python scripts/spike/build_fixture.py build/synthetic-fixture.zim
+      # Run phase: fresh network namespace, no route out. The extra address on lo lets the
+      # script probe a non-loopback IP that must refuse connections.
+      - name: Run spike with outbound network blocked
+        run: |
+          sudo unshare -n sh -c "ip link set lo up && ip addr add 10.99.0.1/32 dev lo && \
+            $(which python) scripts/spike/run_spike.py --zim build/synthetic-fixture.zim \
+            --expect-offline --out spike-results.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spike-results
+          path: spike-results.md
