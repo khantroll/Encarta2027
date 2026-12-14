@@ -46,4 +46,6 @@ Assistant recommendation: target Deluxe first with a 500 GB storage budget and n
 
 User: “I agree with that suggestion. I've created a repo called Encarta2027. Please put this conversation there. Then, create a structured build plan for me.”
 
+The repository was later renamed from Encarta2027 to encyclopediaproject (December 14, 2026) to avoid using Microsoft's Encarta trademark.
+
 See [BUILD_PLAN.md](BUILD_PLAN.md) for proposed implementation.

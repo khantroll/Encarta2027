@@ -1,9 +1,9 @@
-# Encarta2027 — Structured build plan
+# Encyclopedia Project — Structured build plan
 Status: proposed architecture and implementation roadmap; no code implemented yet.
 Target: offline Deluxe edition, <=500 GB installed, 1 TB recommended SSD, no required AI.
 
 ## Product principles
-Discovery first; original visual identity; preserve sourced content; accessible and keyboard navigable; offline by default after content installation; modular signed/versioned content packs; independent of SecondStarEd but linkable. Encarta2027 is a working name, not Microsoft affiliation; review trademark before public release. Do not redistribute proprietary Encarta assets.
+Discovery first; original visual identity; preserve sourced content; accessible and keyboard navigable; offline by default after content installation; modular signed/versioned content packs; independent of SecondStarEd but linkable. "Encyclopedia Project" is a generic working name, not a brand; no Microsoft affiliation; do not use Encarta branding or names; choose and trademark-check a product name before public release. Do not redistribute proprietary Encarta assets.
 
 ## Architecture
 Start with a local web UI (TypeScript/React candidate), local HTTP service (Rust candidate), libzim adapter behind a narrow content-provider API, SQLite/FTS5 for curated metadata, built-in ZIM search for full reference corpus. Evaluate actual bindings before locking languages. Tauri shell optional after web MVP. MapLibre + local PMTiles/vector tiles; Three.js for selected exhibits. No mandatory remote calls. Separate app, data, editorial pipeline. Serve untrusted article HTML in isolated origin/sandbox with strict CSP, sanitize active content, block remote requests and prevent path traversal. Bind loopback by default; authenticated opt-in LAN with read-only guest access and admin separation.
