@@ -1,12 +1,21 @@
 {
   "name": "kiwix-tools",
   "version": "3.5.0",
-  "package": "kiwix-tools 3.5.0-2build1 (Ubuntu 24.04 noble, universe), amd64",
-  "url": "http://archive.ubuntu.com/ubuntu/pool/universe/k/kiwix-tools/kiwix-tools_3.5.0-2build1_amd64.deb",
-  "sha256": "2381cc4f39e03723950e3d19a017b740b8b8742ca1bedf57e3ff13379b54f691",
-  "bytes": 26492,
-  "sha256_source": "Packages index of the Ubuntu archive; also matches sha256sum of the downloaded file",
-  "runtime_libraries": {"libkiwix": "12.1.1", "libzim": "8.2.1", "libxapian": "1.4.22", "libmicrohttpd": "1.0.0"},
-  "upstream_release": "https://download.kiwix.org/release/kiwix-tools/ (not reachable from the E02 sandbox, so upstream tarball hashes are NOT recorded)",
-  "windows": "not verified; record upstream zip URL and SHA256 on the manual Windows gate"
+  "build": "3.5.0-2",
+  "linux-x86_64": {
+    "url": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_linux-x86_64-3.5.0-2.tar.gz",
+    "sha256": "9d5be2a0c5bcc8a447c1e40351693a249a11c356fc324863a7efb062c22fc1d1",
+    "md5": "82e343d9602c458594958df3d86210a4",
+    "bytes": 27035354,
+    "extract_dir": "kiwix-tools_linux-x86_64-3.5.0-2"
+  },
+  "windows-i686": {
+    "url": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-i686-3.5.0-2.zip",
+    "sha256": "cfeff9de4f9bd94c827781892cb2458e1f8989553e68d2b6bb12b1a667037750",
+    "md5": "932a65384e6cb4569b44fe32e00d9fd4",
+    "bytes": 24338870,
+    "note": "32-bit build (upstream publishes no win-x64). Hash recorded, binary NOT run on Windows yet (manual gate)."
+  },
+  "hash_source": "SHA256 computed locally from the downloaded files; each file's MD5 matches the .md5 file upstream publishes next to it (upstream publishes no SHA256).",
+  "runtime_libraries_linux": {"libkiwix": "12.1.0", "libzim": "8.2.1", "libxapian": "1.4.22", "libmicrohttpd": "0.9.76"}
 }
