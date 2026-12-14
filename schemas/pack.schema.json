@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/khantroll/Encarta2027/schemas/pack.schema.json",
+  "title": "Pack manifest",
+  "description": "Metadata for one versioned content pack. Describes files; contains no content. Checksums are SHA-256, lowercase hex.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "title", "archives", "assets", "dependencies", "licenses", "total_bytes"],
+  "properties": {
+    "schema_version": {"const": 1, "description": "Manifest schema version."},
+    "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 64},
+    "version": {"type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "description": "Pack version, MAJOR.MINOR.PATCH."},
+    "title": {"type": "string", "minLength": 1, "maxLength": 200},
+    "archives": {"type": "array", "items": {"$ref": "#/$defs/file"}, "description": "ZIM archives."},
+    "assets": {"type": "array", "items": {"$ref": "#/$defs/file"}, "description": "Other files (tiles, media, data)."},
+    "dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "version"],
+        "properties": {
+          "id": {"$ref": "#/properties/id"},
+          "version": {"type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$", "description": "Exact pack version required."}
+        }
+      }
+    },
+    "licenses": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "spdx", "attribution_ref"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+          "spdx": {"type": "string", "minLength": 1, "description": "SPDX license expression."},
+          "attribution_ref": {"type": "string", "minLength": 1, "description": "Entry in docs/LICENSES.md (#9) holding source URL and attribution text."}
+        }
+      }
+    },
+    "total_bytes": {"type": "integer", "minimum": 0, "description": "Sum of bytes over archives and assets."}
+  },
+  "$defs": {
+    "file": {
+      "type": "object", "additionalProperties": false, "required": ["path", "bytes", "sha256", "license_ref"],
+      "properties": {
+        "path": {"type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "not": {"pattern": "(^|/)\\.\\.?(/|$)"}, "description": "Relative path inside the pack; no absolute paths, no '..'."},
+        "bytes": {"type": "integer", "minimum": 0},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "license_ref": {"type": "string", "minLength": 1, "description": "Must match an id in licenses."}
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "empty-pack",
+  "version": "1.0.0",
+  "title": "Synthetic Orbit Pack",
+  "archives": [],
+  "assets": [],
+  "dependencies": [],
+  "licenses": [
+    {
+      "id": "cc0",
+      "spdx": "CC0-1.0",
+      "attribution_ref": "synthetic-fixture"
+    }
+  ],
+  "total_bytes": 0
+}
