@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "synthetic-orbit",
+  "version": "1.0.0",
+  "title": "Synthetic Orbit Pack",
+  "archives": [
+    {
+      "path": "zim/synthetic-fixture.zim",
+      "bytes": 61300,
+      "sha256": "fbe96c8edfbfe0d97d9b4074fb1d8aec7bcd4c13c44f5291d7db0c7b637730eb",
+      "license_ref": "cc0"
+    }
+  ],
+  "assets": [
+    {
+      "path": "media/diagram.png",
+      "bytes": 74,
+      "sha256": "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c",
+      "license_ref": "cc0"
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "base-engine-data",
+      "version": "2.1.0"
+    }
+  ],
+  "total_bytes": 61374
+}

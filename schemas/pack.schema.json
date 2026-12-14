@@ -43,7 +43,7 @@
         "path": {"type": "string", "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", "not": {"pattern": "(^|/)\\.\\.?(/|$)"}, "description": "Relative path inside the pack; no absolute paths, no '..'."},
         "bytes": {"type": "integer", "minimum": 0},
         "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-        "license_ref": {"type": "string", "description": "Must match an id in licenses."}
+        "license_ref": {"type": "string", "minLength": 1, "description": "Must match an id in licenses."}
       }
     }
   }

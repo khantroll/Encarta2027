@@ -28,15 +28,15 @@ A pack is a versioned set of files (ZIM archives and other assets). Its manifest
   "total_bytes": 61374
 }
 ```
-Full file: `tests/fixtures/packs/valid/full.json`.
+Full file: `tests/fixtures/pack-manifests/valid/full.json`.
 
 ## Validate
 ```bash
 pip install jsonschema
-python scripts/validate_pack.py tests/fixtures/packs/valid/full.json
+python scripts/validate_pack.py tests/fixtures/pack-manifests/valid/full.json
 python -m unittest tests/test_pack_manifest.py
 ```
-Fixtures: `tests/fixtures/packs/valid/` (must pass) and `tests/fixtures/packs/invalid/` (each must fail with the message listed in the test).
+Fixtures: `tests/fixtures/pack-manifests/valid/` (must pass) and `tests/fixtures/pack-manifests/invalid/` (each must fail with the message listed in the test).
 
 ## Follow-ups (not in this change)
 - **Signing:** the manifest has no signature field yet. A signature scheme and key handling need their own decision; add a field in a new `schema_version` or as an optional field then.

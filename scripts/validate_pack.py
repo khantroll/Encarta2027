@@ -21,7 +21,7 @@ def message(e) -> str:
 
 
 def errors_for(manifest) -> list[str]:
-    """Human-readable problems, empty if valid."""
+    """Human-readable problems, empty if valid. Cross-field rules run only once the schema passes."""
     out = [
         f"{'/'.join(map(str, e.absolute_path)) or '(root)'}: {message(e)}"
         for e in sorted(Draft202012Validator(SCHEMA).iter_errors(manifest), key=lambda e: list(map(str, e.absolute_path)))
@@ -32,8 +32,11 @@ def errors_for(manifest) -> list[str]:
     total = sum(f["bytes"] for f in files)
     if total != manifest["total_bytes"]:
         out.append(f"total_bytes: {manifest['total_bytes']} does not equal the sum of file sizes ({total})")
-    paths = [f["path"] for f in files]
-    out += [f"path: duplicate file path {p!r}" for p in sorted({p for p in paths if paths.count(p) > 1})]
+    paths = [f["path"].lower() for f in files]  # case-fold: collide on case-insensitive filesystems
+    out += [f"path: duplicate file path {p!r} (compared case-insensitively)" for p in sorted({p for p in paths if paths.count(p) > 1})]
+    for key, label in (("licenses", "license"), ("dependencies", "dependency")):
+        ids = [x["id"] for x in manifest[key]]
+        out += [f"{key}: duplicate {label} id {i!r}" for i in sorted({i for i in ids if ids.count(i) > 1})]
     known = {lic["id"] for lic in manifest["licenses"]}
     out += [f"license_ref: {f['path']!r} refers to unknown license {f['license_ref']!r}"
             for f in files if f["license_ref"] not in known]
@@ -47,7 +50,7 @@ def main(argv) -> int:
     for name in argv:
         try:
             errs = errors_for(json.loads(Path(name).read_text()))
-        except (OSError, json.JSONDecodeError) as e:
+        except (OSError, ValueError) as e:  # ValueError covers bad UTF-8 and bad JSON
             errs = [f"cannot read manifest: {e}"]
         for e in errs:
             print(f"{name}: {e}")
