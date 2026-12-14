@@ -1,0 +1,18 @@
+# Archives and bulk data never go in Git
+*.zim
+*.zimaa
+*.pmtiles
+data/
+downloads/
+packs/
+benchmarks/results/raw/
+
+# Local environments
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+target/
+dist/
+.env
+.DS_Store
