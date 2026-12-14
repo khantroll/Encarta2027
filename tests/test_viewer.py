@@ -57,8 +57,9 @@ class ProviderTests(Base):
         for bad in ("../x", "a/../b", "/abs", "a\\b", "a\x00b", ""):
             with self.assertRaises(InvalidRequest, msg=repr(bad)):
                 self.p.get_entry(BOOK, bad)
-        with self.assertRaises(InvalidRequest):
-            self.p.get_entry("bad/name", "index")
+        for bad_book in ("bad/name", "..", ".", ".hidden", "abc\n", ""):
+            with self.assertRaises(InvalidRequest, msg=repr(bad_book)):
+                self.p.get_entry(bad_book, "index")
 
 
 class ViewerTests(Base):
@@ -117,6 +118,8 @@ class ViewerTests(Base):
 
     def test_dns_rebinding_and_methods(self):
         self.assertEqual(get(self.stack.shell_url, "/", host="evil.example")[0], 421)
+        port = self.stack.shell.server_port
+        self.assertEqual(get(self.stack.shell_url, "/", host=f"localhost:{port}")[0], 421)  # origins are pinned to 127.0.0.1
         self.assertEqual(get(self.stack.content_url, f"/a/{BOOK}/index", host="evil.example")[0], 421)
         self.assertEqual(get(self.stack.shell_url, "/", method="POST")[0], 405)
 

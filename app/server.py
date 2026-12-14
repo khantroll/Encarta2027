@@ -8,6 +8,7 @@ Do not use for production rendering before the threat model in #7.
 """
 import argparse
 import html
+import socket
 import subprocess
 import sys
 import threading
@@ -22,7 +23,7 @@ LOOPBACK = "127.0.0.1"
 STATIC = Path(__file__).parent / "static"
 # Only these types are served from the content origin; anything else is refused (415).
 ALLOWED_MIME = {"text/html", "text/css", "image/png", "image/jpeg", "image/gif", "image/webp",
-                "image/svg+xml", "font/woff", "font/woff2"}
+                "image/svg+xml"}  # no fonts: opaque-origin frames need CORS for them
 
 
 def esc(s) -> str:
@@ -43,8 +44,7 @@ class _Base(BaseHTTPRequestHandler):
 
     def _host_ok(self) -> bool:
         """DNS-rebinding guard: only answer to our own loopback host:port."""
-        return self.headers.get("Host", "") in (f"{LOOPBACK}:{self.server.server_port}",
-                                                f"localhost:{self.server.server_port}")
+        return self.headers.get("Host", "") == f"{LOOPBACK}:{self.server.server_port}"
 
     def send(self, status, ctype, body: bytes, headers=None):
         self.send_response(status)
@@ -52,6 +52,7 @@ class _Base(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-DNS-Prefetch-Control", "off")
         for k, v in (headers or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -135,7 +136,7 @@ class ShellHandler(_Base):
 
 class ContentHandler(_Base):
     def csp(self):
-        return ("default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
+        return ("default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
                 "sandbox; base-uri 'none'; form-action 'none'; "
                 f"frame-ancestors http://{LOOPBACK}:{self.server.shell_port}")
 
@@ -190,7 +191,14 @@ def main():
     kiwix = subprocess.Popen([a.kiwix_serve, "-i", LOOPBACK, "-p", str(a.upstream_port), *a.zim],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        time.sleep(1)
+        for _ in range(100):  # wait until kiwix-serve accepts connections
+            if kiwix.poll() is not None:
+                sys.exit("kiwix-serve exited; is the port free and the ZIM readable?")
+            try:
+                socket.create_connection((LOOPBACK, a.upstream_port), timeout=0.2).close()
+                break
+            except OSError:
+                time.sleep(0.1)
         shell, content = make_servers(KiwixServeProvider(a.upstream_port), a.port, a.content_port)
         threading.Thread(target=content.serve_forever, daemon=True).start()
         print(f"open http://{LOOPBACK}:{shell.server_port}/", flush=True)

@@ -8,6 +8,7 @@ import html
 import http.client
 import json
 import re
+import threading
 import urllib.parse
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -15,7 +16,8 @@ from html.parser import HTMLParser
 from typing import Protocol
 
 MAX_ENTRY_BYTES = 20 * 1024 * 1024
-BOOK_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+BOOK_RE = re.compile(r"[A-Za-z0-9._-]{1,100}")
+_UPSTREAM_SLOTS = threading.BoundedSemaphore(8)  # cap concurrent upstream calls (each may buffer MAX_ENTRY_BYTES)
 
 
 class ProviderError(Exception):
@@ -85,7 +87,7 @@ class Provider(Protocol):
 
 
 def check_book(book: str) -> str:
-    if not BOOK_RE.match(book):
+    if not BOOK_RE.fullmatch(book) or book.startswith("."):
         raise InvalidRequest(f"invalid archive name {book!r}")
     return book
 
@@ -140,6 +142,7 @@ class KiwixServeProvider:
     def _get(self, path: str, limit: int = MAX_ENTRY_BYTES):
         conn = http.client.HTTPConnection(self.host, self.port, timeout=self.timeout)
         try:
+            _UPSTREAM_SLOTS.acquire()
             conn.request("GET", path)
             r = conn.getresponse()
             body = r.read(limit + 1)
@@ -149,6 +152,7 @@ class KiwixServeProvider:
         except (OSError, http.client.HTTPException) as e:
             raise ProviderError(f"kiwix-serve unreachable: {e}") from e
         finally:
+            _UPSTREAM_SLOTS.release()
             conn.close()
 
     def list_archives(self):
@@ -157,7 +161,11 @@ class KiwixServeProvider:
             raise ProviderError(f"catalog returned {status}")
         ns = {"a": "http://www.w3.org/2005/Atom"}
         out = []
-        for e in ET.fromstring(body).findall("a:entry", ns):
+        try:
+            entries = ET.fromstring(body).findall("a:entry", ns)
+        except ET.ParseError as e:
+            raise ProviderError(f"unexpected catalog response: {e}") from e
+        for e in entries:
             g = lambda t: (e.findtext(f"a:{t}", "", ns) or "")
             out.append(Archive(g("name"), g("title"), g("summary"), g("language"),
                                "_ftindex:yes" in g("tags").split(";")))
@@ -203,8 +211,13 @@ class KiwixServeProvider:
         status, _, _, body = self._get(f"/suggest?{q}", 1_000_000)
         if status != 200:
             raise ProviderError(f"suggest returned {status}")
-        return [Suggestion(html.unescape(re.sub(r"<[^>]*>", "", s["value"])), s["path"])
-                for s in json.loads(body) if s.get("kind") == "path"][:limit]
+        try:
+            items = [s for s in json.loads(body) if s.get("kind") == "path"]
+            out = [Suggestion(html.unescape(re.sub(r"<[^>]*>", "", s["value"])), check_path(s["path"]))
+                   for s in items]
+        except (ValueError, KeyError, TypeError, AttributeError) as e:  # bad JSON/shape/path from upstream
+            raise ProviderError(f"unexpected suggest response: {e}") from e
+        return out[:limit]
 
     def search(self, book, query, start=0, page_length=10):
         check_book(book)
@@ -222,7 +235,12 @@ class KiwixServeProvider:
         p = _ResultParser()
         p.feed(body.decode("utf-8", "replace"))
         prefix = f"/content/{book}/"
-        hits = [SearchHit(" ".join(h["title"].split()), urllib.parse.unquote(h["href"][len(prefix):]),
-                          " ".join(h["snippet"].split()))
-                for h in p.hits if h["href"] and h["href"].startswith(prefix)]
+        hits = []
+        for h in p.hits:
+            if h["href"] and h["href"].startswith(prefix):
+                try:
+                    path = check_path(urllib.parse.unquote(h["href"][len(prefix):]))
+                except InvalidRequest:
+                    continue  # never pass an unvalidated upstream path to the UI
+                hits.append(SearchHit(" ".join(h["title"].split()), path, " ".join(h["snippet"].split())))
         return SearchPage(hits[:page_length], start, page_length, len(hits) > page_length, "fulltext")

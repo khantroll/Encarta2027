@@ -52,6 +52,18 @@ class Browser(unittest.TestCase):
         # The browser still reports the attempt, but CSP stopped it before the network.
         self.assertEqual(self.failed.get("https://evil.example/pixel.png"), "csp")
         self.assertEqual(self.page.get_attribute("#article", "sandbox"), "")
+        # The sandbox (not just the CSP) is in force: the frame has an opaque origin.
+        self.assertEqual(frame.evaluate("window.origin"), "null")
+        # Hostile vectors beyond subresources: meta refresh, remote link, form, iframe, @import, dns-prefetch.
+        self.page.wait_for_timeout(500)  # let a meta refresh fire if it were going to
+        self.assertTrue(frame.url.startswith(self.stack.content_url + "/a/"), frame.url)
+        frame.click("button", timeout=2000)  # form submit: blocked by the sandbox (no allow-forms)
+        self.page.wait_for_timeout(500)
+        self.assertTrue(self.article_frame().url.startswith(self.stack.content_url + "/a/"), "form navigated away")
+        frame.click("#remote", timeout=2000)  # remote link: blocked by the shell's frame-src
+        self.page.wait_for_timeout(500)
+        self.assertNotIn("evil.example", self.article_frame().url)
+        self.assertEqual(self.escaped, [], "a remote request reached the network layer")
 
     def test_article_renders_with_image_css_and_content_origin(self):
         self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/index")
@@ -66,15 +78,22 @@ class Browser(unittest.TestCase):
         self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/index")
         frame = self.article_frame()
         frame.click("text=Satellite")
-        self.page.wait_for_function("document.getElementById('article').contentWindow !== null")
-        frame = self.article_frame()
-        frame.wait_for_url(f"{self.stack.content_url}/a/{BOOK}/satellite")
-        frame.click("text=Sputnik")  # redirect entry -> canonical satellite
         frame.wait_for_url(f"{self.stack.content_url}/a/{BOOK}/satellite")
         self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/index")
-        frame = self.article_frame()
-        frame.click("text=Zürich flyover")
-        frame.wait_for_selector("text=Ein Überflug")
+        self.article_frame().click("text=Zürich flyover")
+        self.article_frame().wait_for_selector("text=Ein Überflug")
+        # A redirect entry opened from the shell lands on the canonical URL.
+        self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/sputnik")
+        self.assertTrue(self.page.url.endswith(f"/read/{BOOK}/satellite"), self.page.url)
+
+    def test_back_forward_after_following_an_article_link(self):
+        self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/index")
+        self.article_frame().click("text=Satellite")
+        self.article_frame().wait_for_url(f"{self.stack.content_url}/a/{BOOK}/satellite")
+        self.page.click("#back")
+        self.article_frame().wait_for_url(f"{self.stack.content_url}/a/{BOOK}/index")
+        self.page.click("#forward")
+        self.article_frame().wait_for_url(f"{self.stack.content_url}/a/{BOOK}/satellite")
 
     def test_missing_entry_shows_error_page(self):
         self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/nope")
@@ -95,7 +114,13 @@ class Browser(unittest.TestCase):
         self.page.keyboard.press("Tab")  # skip link
         self.page.keyboard.press("Tab")  # Home link
         self.assertEqual(self.page.evaluate("document.activeElement.textContent"), "Home")
-        self.page.keyboard.press("Enter")
+        self.page.keyboard.press("Tab")  # Back button
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "back")
+        self.page.keyboard.press("Tab")  # Forward button
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "forward")
+        self.page.keyboard.press("Shift+Tab")
+        self.page.keyboard.press("Shift+Tab")
+        self.page.keyboard.press("Enter")  # Home
         self.page.wait_for_url(f"{self.stack.shell_url}/")
 
 
