@@ -6,7 +6,7 @@ Implements Workstream A steps 1-3 of `docs/PHASE_0_SPIKE.md`. Closes #2.
 - `scripts/spike/build_fixture.py`: builds `build/synthetic-fixture.zim` with python-libzim 3.8.0 (official writer), full-text and title index on. Contents: two linked articles, redirect, PNG, CSS, non-ASCII path (`Zürich_Überflug`), malicious page (inline script, remote URL, `javascript:` link). All text original. `build/` and `*.zim` are git-ignored.
 - `scripts/spike/run_spike.py`: launches `kiwix-serve -i 127.0.0.1 -p 18080`, exercises the endpoints, proves loopback-only, writes the table below. Stdlib only.
 - `docs/spikes/kiwix-tools.pin.json`: pinned kiwix-tools, source URL, SHA256.
-- CI job `kiwix-spike`: installs pins (network on), then runs the spike inside a fresh network namespace with no route out (`unshare -n`).
+- CI job `kiwix-spike`: installs pins and checks library versions against the pin (network on), then runs the spike as an unprivileged user inside a fresh network namespace with no route out (`unshare -n` + `setpriv`). The report is uploaded even on failure.
 
 ## Version check against `--help`
 `kiwix-serve --version`: kiwix-tools 3.5.0, libkiwix 12.1.1, libzim 8.2.1. `--help` documents `-i/--address` (listen on one IP; default is all) and `-p/--port` (default 80). The spike always passes both. Python-libzim 3.8.0 writes archives that libzim 8.2.1 reads without problems.

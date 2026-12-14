@@ -36,7 +36,11 @@ jobs:
           echo "$sha  kiwix-tools.deb" | sha256sum -c -
           sudo apt-get update -qq
           sudo apt-get install -y -qq ./kiwix-tools.deb
-          test "$(kiwix-serve --version | head -1)" = "kiwix-tools $(jq -r .version docs/spikes/kiwix-tools.pin.json)"
+          v=$(kiwix-serve --version)
+          for k in kiwix-tools libkiwix libzim libxapian libmicrohttpd; do
+            want=$(jq -r --arg k "$k" '.runtime_libraries[$k] // .version' docs/spikes/kiwix-tools.pin.json)
+            echo "$v" | grep -Eq "(^| )$k $want" || { echo "version mismatch: $k != $want"; echo "$v"; exit 1; }
+          done
       - name: Build synthetic fixture
         run: python scripts/spike/build_fixture.py build/synthetic-fixture.zim
       # Run phase: fresh network namespace, no route out. The extra address on lo lets the
@@ -44,9 +48,10 @@ jobs:
       - name: Run spike with outbound network blocked
         run: |
           sudo unshare -n sh -c "ip link set lo up && ip addr add 10.99.0.1/32 dev lo && \
-            $(which python) scripts/spike/run_spike.py --zim build/synthetic-fixture.zim \
+            setpriv --reuid=$(id -u) --regid=$(id -g) --clear-groups $(which python) scripts/spike/run_spike.py --zim build/synthetic-fixture.zim \
             --expect-offline --out spike-results.md"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: spike-results
           path: spike-results.md

@@ -68,6 +68,12 @@ ENTRIES = [
 ]
 
 
+def verify(out: Path) -> None:
+    from libzim.reader import Archive
+    a = Archive(str(out))
+    assert a.has_fulltext_index and a.has_title_index, "fixture is missing its search indexes"
+
+
 def build(out: Path) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.unlink(missing_ok=True)
@@ -90,4 +96,5 @@ def build(out: Path) -> None:
 if __name__ == "__main__":
     dest = Path(sys.argv[1] if len(sys.argv) > 1 else "build/synthetic-fixture.zim")
     build(dest)
+    verify(dest)
     print(f"wrote {dest} ({dest.stat().st_size} bytes)")

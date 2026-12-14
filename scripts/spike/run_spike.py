@@ -177,8 +177,12 @@ def main():
     ctl = subprocess.Popen([a.kiwix_serve, "-p", str(a.port + 1), a.zim],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        time.sleep(1.5)
-        csocks = listening_sockets(ctl.pid)
+        csocks = []
+        for _ in range(50):
+            csocks = listening_sockets(ctl.pid)
+            if csocks:
+                break
+            time.sleep(0.1)
         check(any(h not in (HOST, "::1") for h, _ in csocks),
               f"detector flags a server started without -i (saw {csocks})")
     finally:
@@ -187,7 +191,7 @@ def main():
 
     if a.out:
         lines = [f"# kiwix-serve spike results", "",
-                 f"- `{version.splitlines()[0]}`; launched `kiwix-serve -i {HOST} -p {a.port} <fixture.zim>`",
+                 f"- `{(version.splitlines() or ['unknown'])[0]}`; launched `kiwix-serve -i {HOST} -p {a.port} <fixture.zim>`",
                  f"- listening sockets: `{socks}`", f"- non-loopback addresses probed (all refused): `{others}`", "",
                  "| Request | Status | Content-Type | Bytes | ms | Location |", "|---|---|---|---|---|---|"]
         for label, r in rows:
