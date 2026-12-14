@@ -99,12 +99,47 @@ class SearchBrowser(unittest.TestCase):
         self.assertIn("no full-text index", self.page.inner_text("[role=status].notice"))
         self.assertEqual(self.page.locator("ol.results li").count(), 1)
 
-    def test_remote_titles_are_not_injected_as_html(self):
-        # Suggestion labels are set via textContent; confirm no element appears from a title.
+    def test_hostile_titles_are_not_injected_as_html(self):
+        self.page.goto(f"{self.url}/")
+        self.type_query("giz")
+        self.page.wait_for_selector("#suggestions li")
+        self.assertEqual(self.page.inner_text("#suggestions li:first-child"), "Gizmo <img src=x onerror=alert(1)>&amp;")
+        self.assertEqual(self.page.locator("#suggestions li *").count(), 0)
+        self.page.goto(f"{self.url}/search?book={BOOK}&q=gizmo")
+        self.assertEqual(self.page.locator("main img").count(), 0)
+        self.assertIn("<img src=x", self.page.inner_text("ol.results li a"))
+
+    def test_enter_right_after_typing_does_not_open_a_stale_hit(self):
+        delayed = []
+
+        def slow(route):
+            delayed.append(route.request.url)
+            self.page.wait_for_timeout(600)
+            route.continue_()
+
+        self.page.goto(f"{self.url}/")
+        self.type_query("sat")
+        self.page.wait_for_selector("#suggestions li")  # list for "sat" is open
+        self.page.route("**/suggest?**", slow)
+        self.page.type("#q", "x")  # now "satx": the open list is stale
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_url("**/search?**q=satx")  # submitted the current text, did not open Satellite
+
+    def test_enter_during_ime_composition_does_not_navigate(self):
         self.page.goto(f"{self.url}/")
         self.type_query("sat")
         self.page.wait_for_selector("#suggestions li")
-        self.assertEqual(self.page.locator("#suggestions li *").count(), 0)
+        prevented = self.page.evaluate("""() => {
+            const e = new KeyboardEvent('keydown', {key: 'Enter', isComposing: true, cancelable: true, bubbles: true});
+            document.getElementById('q').dispatchEvent(e);
+            return e.defaultPrevented;
+        }""")
+        self.assertFalse(prevented)
+        self.assertEqual(self.page.url, f"{self.url}/")
+
+    def test_search_box_defaults_to_the_archive_being_read(self):
+        self.page.goto(f"{self.url}/read/synthetic-noindex/index")
+        self.assertEqual(self.page.input_value("#book"), "synthetic-noindex")
 
 
 if __name__ == "__main__":

@@ -69,6 +69,8 @@ ENTRIES = [
         '<style>@import url(https://evil.example/i.css);body{background:url(https://evil.example/bg.png)}</style>'
         '<form action="https://evil.example/post" method="post"><input name="q"><button>go</button></form>'
         '<iframe src="https://evil.example/frame"></iframe><object data="https://evil.example/o"></object>'), front=True),
+    Entry("gizmo", "Gizmo <img src=x onerror=alert(1)>&amp;", "text/html", page(
+        "Gizmo", "<p>The gizmo is a hostile-title test. Snippet &lt;b&gt;markup&lt;/b&gt; stays text.</p>"), front=True),
     Entry("diagram.png", "Diagram", "image/png", tiny_png()),
     Entry("style.css", "Style", "text/css", "body{font-family:serif;background:#faf6ee}"),
 ]

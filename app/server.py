@@ -174,7 +174,7 @@ class ShellHandler(_Base):
                   'titles are shown.</p>' if res.mode == "title" else "")
         body = (f"<h1>Results for “{esc(q)}”</h1>{notice}" +
                 (f'<ol class="results" start="{res.start + 1}">{items}</ol>' if res.hits else
-                 '<p role="status">No results.</p>') + f'<nav aria-label="Pages">{pager}</nav>')
+                 '<p role="status">No results.</p>') + f'{f'<nav aria-label="Pages">{pager}</nav>' if pager else ""}')
         self.page(200, f"Search: {q}", body, book, q)
 
     def suggest(self, prov, params):
@@ -191,7 +191,7 @@ class ShellHandler(_Base):
         if entry.path != entry_path:  # redirect entry: send the browser to the canonical URL
             return self.redirect(f"/read/{q_(book)}/{q_(entry.path)}")
         src = f"http://{LOOPBACK}:{self.server.content_port}/a/{q_(book)}/{q_(entry.path)}"
-        self.page(200, entry.path,
+        self.page(200, entry.path, book=book, body=
                   f'<iframe id="article" title="Article: {esc(entry.path)}" sandbox="" '
                   f'referrerpolicy="no-referrer" src="{esc(src)}"></iframe>')
 
