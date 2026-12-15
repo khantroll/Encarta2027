@@ -8,6 +8,7 @@ Do not use for production rendering before the threat model in #7.
 """
 import argparse
 import html
+import json
 import socket
 import subprocess
 import sys
@@ -30,7 +31,7 @@ def esc(s) -> str:
     return html.escape(str(s), quote=True)
 
 
-def q(path: str) -> str:
+def q_(path: str) -> str:
     return urllib.parse.quote(path, safe="/")
 
 
@@ -76,7 +77,26 @@ class ShellHandler(_Base):
                 f"frame-src http://{LOOPBACK}:{self.server.content_port}; form-action 'self'; "
                 "base-uri 'none'; frame-ancestors 'none'")
 
-    def page(self, status, title, body, extra=""):
+    def search_form(self, book="", q=""):
+        try:
+            books = [a.name for a in self.server.provider.list_archives()]
+        except ProviderError:
+            return ""
+        if not books:
+            return ""
+        book = book if book in books else books[0]
+        picker = (f'<input type="hidden" name="book" value="{esc(book)}">' if len(books) == 1 else
+                  '<label class="sr" for="book">Archive</label><select id="book" name="book">'
+                  + "".join(f'<option{" selected" if b == book else ""}>{esc(b)}</option>' for b in books)
+                  + "</select>")
+        return ('<form action="/search" method="get" role="search" id="search">'
+                '<label class="sr" for="q">Search</label>' + picker +
+                f'<input id="q" name="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" '
+                f'aria-controls="suggestions" aria-autocomplete="list" value="{esc(q)}">'
+                '<button type="submit">Search</button><ul id="suggestions" role="listbox" hidden></ul></form>')
+
+    def page(self, status, title, body, book="", q=""):
+        extra = self.search_form(book, q)
         doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
                '<meta name="viewport" content="width=device-width, initial-scale=1">'
                '<link rel="stylesheet" href="/static/shell.css"><script src="/static/shell.js" defer></script></head>'
@@ -105,6 +125,10 @@ class ShellHandler(_Base):
                                  {"Content-Security-Policy": "default-src 'none'"})
             if path == "/":
                 return self.home(prov)
+            if path == "/search":
+                return self.search(prov, urllib.parse.parse_qs(url.query))
+            if path == "/suggest":
+                return self.suggest(prov, urllib.parse.parse_qs(url.query))
             if path.startswith("/read/"):
                 return self.read(prov, path[len("/read/"):])
             return self.error(404, "Page not found.")
@@ -117,19 +141,57 @@ class ShellHandler(_Base):
 
     def home(self, prov):
         items = "".join(
-            f'<li><a href="/read/{esc(q(a.name))}/{esc(q(prov.main_path(a.name)))}">{esc(a.title or a.name)}</a>'
+            f'<li><a href="/read/{esc(q_(a.name))}/{esc(q_(prov.main_path(a.name)))}">{esc(a.title or a.name)}</a>'
             f' <span class="muted">{esc(a.description)}</span></li>' for a in prov.list_archives())
         self.page(200, "Home", f"<h1>Archives</h1><ul>{items or '<li>No archives installed.</li>'}</ul>")
+
+    @staticmethod
+    def param(params, name, default="", maxlen=500):
+        return (params.get(name) or [default])[0][:maxlen]
+
+    def search(self, prov, params):
+        book, q = self.param(params, "book", maxlen=100), self.param(params, "q")
+        try:
+            start = max(0, int(self.param(params, "start", "0", 9)))
+            n = min(50, max(1, int(self.param(params, "n", "10", 3))))
+        except ValueError:
+            return self.error(400, "Invalid paging parameters.")
+        if not book:
+            book = next((a.name for a in prov.list_archives()), "")
+        if not q.strip():
+            return self.page(200, "Search", "<h1>Search</h1><p>Type a word or title above.</p>", book, q)
+        res = prov.search(book, q, start, n)
+        items = "".join(
+            f'<li><a href="/read/{esc(q_(book))}/{esc(q_(h.path))}">{esc(h.title or h.path)}</a>'
+            + (f'<p class="snippet">{esc(h.snippet)}</p>' if h.snippet else "") + "</li>" for h in res.hits)
+        base = f"/search?book={urllib.parse.quote(book)}&q={urllib.parse.quote(q)}&n={n}"
+        pager = ""
+        if res.start > 0:
+            pager += f'<a rel="prev" href="{esc(f"{base}&start={max(0, res.start - n)}")}">Previous</a> '
+        if res.has_more:
+            pager += f'<a rel="next" href="{esc(f"{base}&start={res.start + n}")}">Next</a>'
+        notice = ('<p class="notice" role="status">This archive has no full-text index, so only matching '
+                  'titles are shown.</p>' if res.mode == "title" else "")
+        body = (f"<h1>Results for “{esc(q)}”</h1>{notice}" +
+                (f'<ol class="results" start="{res.start + 1}">{items}</ol>' if res.hits else
+                 '<p role="status">No results.</p>') + f'{f'<nav aria-label="Pages">{pager}</nav>' if pager else ""}')
+        self.page(200, f"Search: {q}", body, book, q)
+
+    def suggest(self, prov, params):
+        book, term = self.param(params, "book", maxlen=100), self.param(params, "term")
+        out = [{"title": s.title, "path": s.path} for s in prov.suggest(book, term, 8)] if term.strip() else []
+        self.send(200, "application/json", json.dumps(out).encode(),
+                  {"Content-Security-Policy": "default-src 'none'", "Cache-Control": "no-store"})
 
     def read(self, prov, rest):
         book, _, entry_path = rest.partition("/")
         if not entry_path:
-            return self.redirect(f"/read/{q(book)}/{q(prov.main_path(book))}")
+            return self.redirect(f"/read/{q_(book)}/{q_(prov.main_path(book))}")
         entry = prov.get_entry(book, entry_path)  # raises EntryNotFound with a clear message
         if entry.path != entry_path:  # redirect entry: send the browser to the canonical URL
-            return self.redirect(f"/read/{q(book)}/{q(entry.path)}")
-        src = f"http://{LOOPBACK}:{self.server.content_port}/a/{q(book)}/{q(entry.path)}"
-        self.page(200, entry.path,
+            return self.redirect(f"/read/{q_(book)}/{q_(entry.path)}")
+        src = f"http://{LOOPBACK}:{self.server.content_port}/a/{q_(book)}/{q_(entry.path)}"
+        self.page(200, entry.path, book=book, body=
                   f'<iframe id="article" title="Article: {esc(entry.path)}" sandbox="" '
                   f'referrerpolicy="no-referrer" src="{esc(src)}"></iframe>')
 
@@ -160,7 +222,7 @@ class ContentHandler(_Base):
         except ProviderError:
             return self.fail(502, "The archive backend failed.")
         if entry.path != parts[3]:
-            return self.redirect(f"/a/{q(parts[2])}/{q(entry.path)}")
+            return self.redirect(f"/a/{q_(parts[2])}/{q_(entry.path)}")
         if entry.mime not in ALLOWED_MIME:
             return self.fail(415, f"Content type {entry.mime or 'unknown'} is not served.")
         charset = "; charset=utf-8" if entry.mime in ("text/html", "text/css") else ""

@@ -221,13 +221,13 @@ class KiwixServeProvider:
 
     def search(self, book, query, start=0, page_length=10):
         check_book(book)
-        if not query.strip() or len(query) > 500 or start < 0 or not 1 <= page_length <= 100:
+        if not query.strip() or len(query) > 500 or not 0 <= start <= 5000 or not 1 <= page_length <= 100:
             raise InvalidRequest("bad search parameters")
         if not self.capabilities(book).fulltext_search:  # degrade to title search, say so
             hits = [SearchHit(s.title, s.path, "") for s in self.suggest(book, query, start + page_length + 1)]
             return SearchPage(hits[start:start + page_length], start, page_length,
                               len(hits) > start + page_length, "title")
-        q = urllib.parse.urlencode({"books.name": book, "pattern": query, "start": start,
+        q = urllib.parse.urlencode({"books.name": book, "pattern": query, "start": start + 1,  # kiwix-serve counts from 1
                                     "pageLength": page_length + 1})  # +1 to learn if another page exists
         status, _, _, body = self._get(f"/search?{q}", 2_000_000)
         if status != 200:
