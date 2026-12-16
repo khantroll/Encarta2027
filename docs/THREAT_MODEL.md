@@ -41,6 +41,8 @@ Status: **done** means implemented and tested on main or in this change; **plann
 | Malicious manifest paths write outside the store | B2 | Schema forbids absolute, `..` and backslash paths; installer resolves every path inside the version directory | done (E05/E06) |
 | Unsigned manifest from a spoofed source | B2 | Trust currently rests on the manifest URL (HTTPS recommended) | planned: signing decision (PACK_MANIFEST follow-up) |
 
+Images hosted on other sites: remote images stay blocked and are never fetched; what replaces them (local copy, labeled local substitute, or offline placeholder) is decided in [ADR 0002](adr/0002-remote-images.md).
+
 ## Decision: archives that rely on small scripts
 Archive JavaScript never runs: not in the sandbox, not through CSP, and the sanitiser removes it. No allow-list of "safe" archive scripts will be added.
 - **What breaks:** anything that needs a script. Sections that start hidden (for example `style="display:none"`) and are revealed by a click handler stay hidden. Script-built widgets, maps, galleries or search boxes inside article pages do nothing. The fixture page `collapsible` pins this: its script-revealed section stays hidden (`test_isolation_browser.test_script_dependent_section_stays_hidden_details_still_work`).
