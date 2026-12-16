@@ -1,5 +1,5 @@
 # Encarta2027 — Structured build plan
-Status: proposed architecture and implementation roadmap; no code implemented yet.
+Status: Phase 0 in progress. E01–E06 are merged (scaffold and CI, kiwix-serve spike, offline viewer, search, pack manifest, pack installer); E07 (threat model and HTML isolation) is in review. The roadmap below is still the proposed plan.
 Target: offline Deluxe edition, <=500 GB installed, 1 TB recommended SSD, no required AI.
 
 ## Product principles
