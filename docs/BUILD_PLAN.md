@@ -10,6 +10,8 @@ Start with a local web UI (TypeScript/React candidate), local HTTP service (Rust
 Data model: ArticleRef(source, archive version, entry path, optional QID); Entity(QID); Topic; Media(asset hash, provenance, license, attribution); Event(date precision, uncertainty, sources); Place(geometry, validity); Exhibit; Question(source references, review status); Pack(manifest, schema version, checksum, dependencies, size). Store stable IDs and source snapshots; no silent rewriting.
 Images hosted on other sites: see [ADR 0002](adr/0002-remote-images.md) (adopted 2026-12-16: never fetched by default; local copy, labeled local substitute, or offline placeholder).
 
+Visual direction: see [ADR 0003](adr/0003-visual-direction.md) (2026-12-16: Jeffrey likes the styled home and article mockups; a preference only, not a Gate B approval and not an approval to merge E08).
+
 ## Phased roadmap
 ### P0 — Discovery and reproducibility (1–2 weeks)
 - Verify current archive sizes, licenses, actual hardware benchmarks; obtain a small Wikipedia ZIM and English full archive manifest.
