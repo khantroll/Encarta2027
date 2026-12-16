@@ -104,15 +104,28 @@ class ShellHandler(_Base):
                 f'aria-controls="suggestions" aria-autocomplete="list" value="{esc(q)}">'
                 '<button type="submit">Search</button><ul id="suggestions" role="listbox" hidden></ul></form>')
 
-    def page(self, status, title, body, book="", q=""):
+    def pack_state(self):
+        """Offline pack state for the header: how many archives this server can read."""
+        try:
+            n = len(self.server.provider.list_archives())
+        except ProviderError:
+            return "Offline · pack state unavailable"
+        return f"Offline · {n} archive{'s' if n != 1 else ''} installed"
+
+    def page(self, status, title, body, book="", q="", section=None, crumbs=()):
+        from app.discovery import crumbs_html, nav_html  # local import: discovery builds on this module
         extra = self.search_form(book, q)
         doc = (f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
                '<meta name="viewport" content="width=device-width, initial-scale=1">'
                '<link rel="stylesheet" href="/static/shell.css"><script src="/static/shell.js" defer></script></head>'
                '<body><a class="skip" href="#main">Skip to content</a>'
-               '<nav aria-label="Primary"><a href="/">Home</a>'
-               '<button type="button" id="back">Back</button><button type="button" id="forward">Forward</button>'
-               f'{extra}</nav><main id="main">{body}</main></body></html>')
+               '<header class="top"><div class="history">'
+               '<button type="button" id="back" aria-label="Back">&larr; Back</button>'
+               '<button type="button" id="forward" aria-label="Forward">Forward &rarr;</button></div>'
+               f'{extra}<p class="pack-state" role="status">{esc(self.pack_state())}</p></header>'
+               f'{nav_html(section)}'
+               f'<div class="sub">{crumbs_html(list(crumbs))}</div>'
+               f'<main id="main" tabindex="-1">{body}</main></body></html>')
         self.send(status, "text/html; charset=utf-8", doc.encode(), {"Content-Security-Policy": self.csp(),
                                                                     "Cache-Control": "no-store"})
 
@@ -132,8 +145,18 @@ class ShellHandler(_Base):
                 ctype = "text/javascript" if f.suffix == ".js" else "text/css"
                 return self.send(200, ctype + "; charset=utf-8", f.read_bytes(),
                                  {"Content-Security-Policy": "default-src 'none'"})
-            if path == "/":
-                return self.home(prov)
+            if path.startswith("/wireframes/") and path.count("/") == 2:
+                return self.wireframe(path[len("/wireframes/"):])
+            if path == "/" or not path.startswith(("/search", "/suggest", "/read/")):
+                from app.discovery import route
+                result = route(path, self.archives_html(prov))
+                if result == "missing":
+                    return self.error(404, "Page not found.")
+                if result is not None:
+                    st, title, section, crumbs, body = result
+                    return self.page(st, title, body, section=section, crumbs=crumbs)
+                if path != "/":
+                    return self.error(404, "Page not found.")
             if path == "/search":
                 return self.search(prov, urllib.parse.parse_qs(url.query))
             if path == "/suggest":
@@ -148,11 +171,19 @@ class ShellHandler(_Base):
         except ProviderError as e:
             self.error(502, f"The archive backend failed: {e}")
 
-    def home(self, prov):
+    def wireframe(self, name):
+        from app.discovery import WIREFRAME_PAGES, WIREFRAMES
+        if name not in {f"{n}.svg" for n in WIREFRAME_PAGES}:
+            return self.error(404, "Page not found.")
+        self.send(200, "image/svg+xml; charset=utf-8", (WIREFRAMES / name).read_bytes(),
+                  {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+                   "Cache-Control": "no-store"})
+
+    def archives_html(self, prov):
         items = "".join(
             f'<li><a href="/read/{esc(q_(a.name))}/{esc(q_(prov.main_path(a.name)))}">{esc(a.title or a.name)}</a>'
             f' <span class="muted">{esc(a.description)}</span></li>' for a in prov.list_archives())
-        self.page(200, "Home", f"<h1>Archives</h1><ul>{items or '<li>No archives installed.</li>'}</ul>")
+        return f"<ul>{items or '<li>No archives installed.</li>'}</ul>"
 
     @staticmethod
     def param(params, name, default="", maxlen=500):
@@ -200,7 +231,8 @@ class ShellHandler(_Base):
         if entry.path != entry_path:  # redirect entry: send the browser to the canonical URL
             return self.redirect(f"/read/{q_(book)}/{q_(entry.path)}")
         src = f"http://{LOOPBACK}:{self.server.content_port}/a/{q_(book)}/{q_(entry.path)}"
-        self.page(200, entry.path, book=book, body=
+        self.page(200, entry.path, book=book, section="Library",
+                  crumbs=[("Home", "/"), ("Library", "/library"), (entry.path, None)], body=
                   f'<iframe id="article" title="Article: {esc(entry.path)}" sandbox="" '
                   f'referrerpolicy="no-referrer" src="{esc(src)}"></iframe>')
 
