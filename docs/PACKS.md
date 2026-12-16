@@ -37,7 +37,7 @@ Staging and versions live under one root, so every move is a rename on one files
 `tests/test_packs.py` runs against a loopback HTTP server with Range support and injected faults, using small in-memory fixtures (synthetic ZIM-shaped files plus one real python-libzim fixture). It covers interrupted transfers (manual and automatic resume, a server without Range support), bad checksum, corrupt archive, size mismatch, invalid manifest, simulated low disk (injected `free_space`), a failure during the state switch, rollback, pruning, on-disk corruption, the lock and the CLI. CI runs it in the `viewer` job (`discover -s tests`) with the outbound network blocked.
 
 ## Not in this change
-- Real archive downloads (E10), UI, and E07 hardening.
+- Real archive downloads (E10), UI.
 - Dependency resolution: `dependencies` are validated but not installed or checked against active packs.
 - Manifest signing (see [PACK_MANIFEST.md](PACK_MANIFEST.md)); trust rests on the manifest URL for now.
 - A stale `.lock` left by a crash must be deleted by hand; the error says where it is.

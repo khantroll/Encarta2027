@@ -108,17 +108,19 @@ class Browser(unittest.TestCase):
         self.page.wait_for_url(f"{self.stack.shell_url}/")
         self.page.click("#forward")
         self.page.wait_for_url(f"**/read/{BOOK}/index")
-        # keyboard only: Tab reaches Home, then Back; Enter activates
+        # keyboard only (E08 shell order): skip link, Back, Forward, search, Search button, then nav Home
         self.page.goto(f"{self.stack.shell_url}/read/{BOOK}/index")
         self.page.keyboard.press("Tab")  # skip link
-        self.page.keyboard.press("Tab")  # Home link
-        self.assertEqual(self.page.evaluate("document.activeElement.textContent"), "Home")
+        self.assertEqual(self.page.evaluate("document.activeElement.className"), "skip")
         self.page.keyboard.press("Tab")  # Back button
         self.assertEqual(self.page.evaluate("document.activeElement.id"), "back")
         self.page.keyboard.press("Tab")  # Forward button
         self.assertEqual(self.page.evaluate("document.activeElement.id"), "forward")
-        self.page.keyboard.press("Shift+Tab")
-        self.page.keyboard.press("Shift+Tab")
+        self.page.keyboard.press("Tab")  # search box
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "q")
+        self.page.keyboard.press("Tab")  # Search button
+        self.page.keyboard.press("Tab")  # Home link in the primary nav
+        self.assertEqual(self.page.evaluate("document.activeElement.textContent"), "Home")
         self.page.keyboard.press("Enter")  # Home
         self.page.wait_for_url(f"{self.stack.shell_url}/")
 

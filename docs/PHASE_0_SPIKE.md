@@ -1,5 +1,5 @@
 # Phase 0 implementation handoff
-Status: Workstream A steps 1–3 done on Linux (E02, docs/spikes/E02-kiwix-serve.md); viewer and search done (E03, E04). Outstanding: Windows run, benchmarks (E10), Workstream B wireframes (E08). Read ADR 0001 first.
+Status: Workstream A steps 1–3 done on Linux (E02, docs/spikes/E02-kiwix-serve.md); viewer and search done (E03, E04). E05–E07 and ADR 0002 are merged. Workstream B wireframes and UI shell (E08, docs/UI_SHELL.md) are in review; Gate B needs the owner's approval. Outstanding: Windows run, benchmarks (E10). Read ADR 0001 first.
 
 ## Workstream A: runnable spike
 1. Install pinned kiwix-tools for Windows and Linux from official releases; record version and SHA256. Use an original synthetic ZIM fixture (two linked HTML articles, redirect, image, CSS, non-ASCII path, malicious script/remote URL test); generate with official libzim writer and indexed search enabled. Add a small licensed topic archive only after recording URL, bytes, hash and license.
