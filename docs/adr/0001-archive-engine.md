@@ -1,5 +1,5 @@
 # ADR 0001 — Reuse the openZIM ecosystem
-Date: 2026-12-09. Status: proposed, pending live spike.
+Date: 2026-12-09. Status: proposed. Live spike done on Linux (E02, docs/spikes/E02-kiwix-serve.md); benchmark and backend choice pending (E10, Gate D).
 
 ## Findings
 - libzim is the C++ reference reader/writer; Xapian support is required for its search APIs. Do not rebuild the compressor or index.

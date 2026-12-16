@@ -1,5 +1,5 @@
 # Phase 0 implementation handoff
-Status: research completed in part; runtime verification outstanding. Read ADR 0001 first.
+Status: Workstream A steps 1–3 done on Linux (E02, docs/spikes/E02-kiwix-serve.md); viewer and search done (E03, E04). Outstanding: Windows run, benchmarks (E10), Workstream B wireframes (E08). Read ADR 0001 first.
 
 ## Workstream A: runnable spike
 1. Install pinned kiwix-tools for Windows and Linux from official releases; record version and SHA256. Use an original synthetic ZIM fixture (two linked HTML articles, redirect, image, CSS, non-ASCII path, malicious script/remote URL test); generate with official libzim writer and indexed search enabled. Add a small licensed topic archive only after recording URL, bytes, hash and license.
@@ -17,4 +17,4 @@ Original visual identity: warm neutral reading canvas, restrained color-coded su
 - B: home -> subject -> article -> related place/event flow demonstrated with mock data clearly marked, original responsive wireframes approved.
 - C: license matrix with exact dependency versions and separate content licenses; verify distribution obligations before shipping.
 - D: architecture ADR updated with benchmark results, chosen backend, verified archive size and package requirements.
-Only then mark Phase 0 complete. No production implementation, runtime execution, archive download or performance measurement has yet occurred in this research pass.
+Only then mark Phase 0 complete. Gates A–D are not met yet: no Windows run, no real archive download and no performance benchmark have happened.

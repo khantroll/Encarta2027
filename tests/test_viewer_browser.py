@@ -49,18 +49,17 @@ class Browser(unittest.TestCase):
         frame.wait_for_load_state()
         self.assertEqual(frame.title(), "Malicious Test Page")  # inline script would have set "pwned"
         self.assertEqual(self.escaped, [], "a remote request reached the network layer")
-        # The browser still reports the attempt, but CSP stopped it before the network.
-        self.assertEqual(self.failed.get("https://evil.example/pixel.png"), "csp")
+        # E07: the sanitiser removes the remote image, so the browser never even attempts it.
+        self.assertNotIn("https://evil.example/pixel.png", self.attempted)
         self.assertEqual(self.page.get_attribute("#article", "sandbox"), "")
         # The sandbox (not just the CSP) is in force: the frame has an opaque origin.
         self.assertEqual(frame.evaluate("window.origin"), "null")
         # Hostile vectors beyond subresources: meta refresh, remote link, form, iframe, @import, dns-prefetch.
         self.page.wait_for_timeout(500)  # let a meta refresh fire if it were going to
         self.assertTrue(frame.url.startswith(self.stack.content_url + "/a/"), frame.url)
-        frame.click("button", timeout=2000)  # form submit: blocked by the sandbox (no allow-forms)
-        self.page.wait_for_timeout(500)
-        self.assertTrue(self.article_frame().url.startswith(self.stack.content_url + "/a/"), "form navigated away")
-        frame.click("#remote", timeout=2000)  # remote link: blocked by the shell's frame-src
+        # E07: the sanitiser removes forms; the sandbox (no allow-forms) would block a submit anyway.
+        self.assertEqual(frame.locator("form, button").count(), 0)
+        frame.click("#remote", timeout=2000)  # remote link: inert text now; frame-src would block it too
         self.page.wait_for_timeout(500)
         self.assertNotIn("evil.example", self.article_frame().url)
         self.assertEqual(self.escaped, [], "a remote request reached the network layer")

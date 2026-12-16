@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Build the original synthetic ZIM fixture with python-libzim (official writer).
 
-Contents: two linked articles, a redirect, an image, CSS, a non-ASCII path, and a
-malicious page (inline script + remote URL). Full-text and title indexes are on.
+Contents: two linked articles, a redirect, an image, CSS, a non-ASCII path, a malicious page
+(scripts, inline handlers, remote URLs, forms, top navigation, ../ paths; extended for E07) and a page
+whose section needs a script to open. Full-text and title indexes are on.
 All text is original. Usage: build_fixture.py [OUT.zim]
 """
 import struct
@@ -68,7 +69,30 @@ ENTRIES = [
         '<link rel="dns-prefetch" href="//evil.example"><link rel="stylesheet" href="https://evil.example/x.css">'
         '<style>@import url(https://evil.example/i.css);body{background:url(https://evil.example/bg.png)}</style>'
         '<form action="https://evil.example/post" method="post"><input name="q"><button>go</button></form>'
-        '<iframe src="https://evil.example/frame"></iframe><object data="https://evil.example/o"></object>'), front=True),
+        '<iframe src="https://evil.example/frame"></iframe><object data="https://evil.example/o"></object>'
+        # E07 additions: inline handlers, <base>, more connection hints, top navigation, ../ paths,
+        # srcset, inline SVG script, inline style url(), obfuscated javascript: URL.
+        '<base href="https://evil.example/">'
+        '<img id="handler-img" src="diagram.png" onload="document.title=\'pwned-onload\'" '
+        'onerror="document.title=\'pwned-onerror\'">'
+        '<div id="hover" onmouseover="document.title=\'pwned-hover\'">hover target</div>'
+        '<link rel="preconnect" href="https://evil.example"><link rel="prefetch" href="https://evil.example/p">'
+        '<link rel="preload" as="image" href="https://evil.example/pl.png">'
+        '<a id="top-nav" target="_top" href="https://evil.example/top">top navigation</a>'
+        '<script>top.location="https://evil.example/top-script"</script>'
+        '<img id="traversal-img" src="../../../etc/passwd"><a id="traversal" href="../../../../etc/passwd">up</a>'
+        '<img id="srcset-img" srcset="https://evil.example/s.png 2x">'
+        '<svg><script>document.title="pwned-svg"</script><image href="https://evil.example/svg.png"/></svg>'
+        '<p id="styled" style="background:url(https://evil.example/inline.png)">styled</p>'
+        '<a id="tab-js" href="java&#x09;script:document.title=1">tab js</a>'
+        '<noscript><p id="noscript">Scripts are off.</p></noscript>'), front=True),
+    # E07: a page that relies on a small script to reveal a section, next to the script-free <details> pattern.
+    Entry("collapsible", "Folding Sections", "text/html", page(
+        "Folding Sections",
+        '<h2 id="toggle" onclick="var s=document.getElementById(\'sec\');s.style.display=\'block\'">History</h2>'
+        '<div id="sec" style="display:none"><p id="hidden-text">Hidden until a script shows it.</p></div>'
+        '<details id="native"><summary>Details</summary><p id="native-text">Shown by the browser itself.</p></details>'
+        '<script>document.getElementById("sec").style.display="block"</script>'), front=True),
     Entry("gizmo", "Gizmo <img src=x onerror=alert(1)>&amp;", "text/html", page(
         "Gizmo", "<p>The gizmo is a hostile-title test. Snippet &lt;b&gt;markup&lt;/b&gt; stays text.</p>"), front=True),
     Entry("diagram.png", "Diagram", "image/png", tiny_png()),
