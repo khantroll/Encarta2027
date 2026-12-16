@@ -8,6 +8,7 @@ Discovery first; original visual identity; preserve sourced content; accessible 
 ## Architecture
 Start with a local web UI (TypeScript/React candidate), local HTTP service (Rust candidate), libzim adapter behind a narrow content-provider API, SQLite/FTS5 for curated metadata, built-in ZIM search for full reference corpus. Evaluate actual bindings before locking languages. Tauri shell optional after web MVP. MapLibre + local PMTiles/vector tiles; Three.js for selected exhibits. No mandatory remote calls. Separate app, data, editorial pipeline. Serve untrusted article HTML in isolated origin/sandbox with strict CSP, sanitize active content, block remote requests and prevent path traversal. Bind loopback by default; authenticated opt-in LAN with read-only guest access and admin separation.
 Data model: ArticleRef(source, archive version, entry path, optional QID); Entity(QID); Topic; Media(asset hash, provenance, license, attribution); Event(date precision, uncertainty, sources); Place(geometry, validity); Exhibit; Question(source references, review status); Pack(manifest, schema version, checksum, dependencies, size). Store stable IDs and source snapshots; no silent rewriting.
+Images hosted on other sites: see [ADR 0002](adr/0002-remote-images.md) (adopted 2026-12-16: never fetched by default; local copy, labeled local substitute, or offline placeholder).
 
 ## Phased roadmap
 ### P0 — Discovery and reproducibility (1–2 weeks)
