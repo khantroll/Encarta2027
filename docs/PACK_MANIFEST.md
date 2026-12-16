@@ -40,4 +40,4 @@ Fixtures: `tests/fixtures/pack-manifests/valid/` (must pass) and `tests/fixtures
 
 ## Follow-ups (not in this change)
 - **Signing:** the manifest has no signature field yet. A signature scheme and key handling need their own decision; add a field in a new `schema_version` or as an optional field then.
-- Downloader and file verification against these hashes: #6.
+- Downloader and file verification against these hashes: #6, see [PACKS.md](PACKS.md).
