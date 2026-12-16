@@ -83,9 +83,9 @@ class ViewerTests(Base):
         csp = h["content-security-policy"]
         for needle in ("default-src 'none'", "sandbox", "img-src 'self'", "form-action 'none'", "frame-ancestors " + self.stack.shell_url):
             self.assertIn(needle, csp)
-        self.assertNotIn("script-src", csp)  # falls back to default-src 'none'
+        self.assertIn("script-src 'none'", csp)
         self.assertEqual(h["x-content-type-options"], "nosniff")
-        self.assertIn(b"<script>", body, "bytes are served verbatim; the browser is what blocks them")
+        self.assertNotIn(b"<script", body, "archive HTML is sanitised before it is served (E07)")
 
     def test_content_types_and_assets(self):
         for path, ctype in [("index", "text/html"), ("style.css", "text/css"), ("diagram.png", "image/png")]:

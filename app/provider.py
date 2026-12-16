@@ -17,6 +17,8 @@ from typing import Protocol
 
 MAX_ENTRY_BYTES = 20 * 1024 * 1024
 BOOK_RE = re.compile(r"[A-Za-z0-9._-]{1,100}")
+# Still percent-encoded after one decode: '.', '/', '\', NUL or '%' itself. Rejected as encoding tricks.
+_DOUBLE_ENCODED = re.compile(r"%(2e|2f|5c|00|25)", re.I)
 _UPSTREAM_SLOTS = threading.BoundedSemaphore(8)  # cap concurrent upstream calls (each may buffer MAX_ENTRY_BYTES)
 
 
@@ -96,7 +98,8 @@ def check_path(path: str) -> str:
     """Entry paths are data, not filesystem paths, but reject anything that could confuse a backend."""
     if (not path or len(path) > 1000 or path.startswith("/") or "\\" in path
             or any(ord(c) < 32 or ord(c) == 127 for c in path)
-            or any(seg in ("..", ".") for seg in path.split("/"))):
+            or any(seg in ("..", ".") for seg in path.split("/"))
+            or _DOUBLE_ENCODED.search(path)):
         raise InvalidRequest(f"invalid entry path {path!r}")
     return path
 

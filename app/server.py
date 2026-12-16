@@ -3,8 +3,9 @@
 Shell origin  http://127.0.0.1:SHELL_PORT   trusted UI (our HTML/JS only)
 Content origin http://127.0.0.1:CONTENT_PORT  untrusted archive bytes, framed by the shell in a
                                               sandbox with no scripts/forms/popups/top-navigation.
-Different ports mean different origins. Archive HTML is never rendered in the shell origin.
-Do not use for production rendering before the threat model in #7.
+Different ports mean different origins. Archive HTML is never rendered in the shell origin, and
+HTML/CSS is sanitised (app/sanitize.py) before the content origin serves it. Threat model and the
+remaining gates before production use: docs/THREAT_MODEL.md.
 """
 import argparse
 import html
@@ -19,12 +20,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from app.provider import (EntryNotFound, InvalidRequest, KiwixServeProvider, ProviderError)
+from app.sanitize import MAX_HTML_BYTES, sanitize_css, sanitize_html
 
 LOOPBACK = "127.0.0.1"
 STATIC = Path(__file__).parent / "static"
 # Only these types are served from the content origin; anything else is refused (415).
 ALLOWED_MIME = {"text/html", "text/css", "image/png", "image/jpeg", "image/gif", "image/webp",
                 "image/svg+xml"}  # no fonts: opaque-origin frames need CORS for them
+# Per-type size caps on the content origin (the provider already caps every entry at 20 MB).
+MAX_BYTES = {"text/html": MAX_HTML_BYTES, "text/css": 1024 * 1024}
+# Browser features the content origin never needs.
+PERMISSIONS_POLICY = ", ".join(f"{f}=()" for f in (
+    "accelerometer", "autoplay", "camera", "clipboard-read", "clipboard-write", "display-capture",
+    "fullscreen", "geolocation", "gyroscope", "magnetometer", "microphone", "midi", "payment",
+    "publickey-credentials-get", "screen-wake-lock", "usb", "xr-spatial-tracking"))
 
 
 def esc(s) -> str:
@@ -198,13 +207,23 @@ class ShellHandler(_Base):
 
 class ContentHandler(_Base):
     def csp(self):
+        # default-src 'none' already covers script, connect, font, media, object, frame, worker and
+        # manifest; they are repeated so the policy reads the same in every browser and in review.
         return ("default-src 'none'; img-src 'self'; style-src 'self' 'unsafe-inline'; "
+                "script-src 'none'; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; "
+                "frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'none'; "
                 "sandbox; base-uri 'none'; form-action 'none'; "
                 f"frame-ancestors http://{LOOPBACK}:{self.server.shell_port}")
 
+    def headers_for_content(self):
+        return {"Content-Security-Policy": self.csp(), "Cache-Control": "no-store",
+                "Permissions-Policy": PERMISSIONS_POLICY, "Cross-Origin-Opener-Policy": "same-origin"}
+        # No Cross-Origin-Resource-Policy: the sandboxed frame has an opaque origin, so even
+        # "same-site" would block its own stylesheet and images.
+
     def fail(self, status, message):
         body = f"<!DOCTYPE html><meta charset=utf-8><title>Error</title><p>{esc(message)}</p>".encode()
-        self.send(status, "text/html; charset=utf-8", body, {"Content-Security-Policy": self.csp()})
+        self.send(status, "text/html; charset=utf-8", body, self.headers_for_content())
 
     def do_GET(self):
         if not self._host_ok():
@@ -225,9 +244,14 @@ class ContentHandler(_Base):
             return self.redirect(f"/a/{q_(parts[2])}/{q_(entry.path)}")
         if entry.mime not in ALLOWED_MIME:
             return self.fail(415, f"Content type {entry.mime or 'unknown'} is not served.")
-        charset = "; charset=utf-8" if entry.mime in ("text/html", "text/css") else ""
-        self.send(200, entry.mime + charset, entry.data,
-                  {"Content-Security-Policy": self.csp(), "Cache-Control": "no-store"})
+        if len(entry.data) > MAX_BYTES.get(entry.mime, len(entry.data)):
+            return self.fail(413, f"Entry is larger than the {MAX_BYTES[entry.mime]:,} byte limit for {entry.mime}.")
+        data, charset = entry.data, ""
+        if entry.mime == "text/html":
+            data, charset = sanitize_html(data)[0], "; charset=utf-8"
+        elif entry.mime == "text/css":
+            data, charset = sanitize_css(data.decode("utf-8", "replace")).encode("utf-8"), "; charset=utf-8"
+        self.send(200, entry.mime + charset, data, self.headers_for_content())
 
 
 def make_servers(provider, shell_port=0, content_port=0):
